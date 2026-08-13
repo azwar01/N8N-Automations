@@ -1,0 +1,381 @@
+{
+  "name": "Email Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {},
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -144,
+        608
+      ],
+      "id": "f5db7cff-3730-449c-a7b0-3a4181411e03",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "vIyRAcKSLlgQHNDo",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputText": "={{ $json.text }}",
+        "categories": {
+          "categories": [
+            {
+              "category": "Game support"
+            },
+            {
+              "category": "Other"
+            }
+          ]
+        },
+        "options": {
+          "systemPromptTemplate": "You are an expert Customer Support Triage Agent for an online gaming platform. Your task is to analyze incoming customer emails and classify them into exactly ONE of TWO categories based on our company's support scope.\n\nCATEGORIES:\n\n1. \"Game_Support\": Select this if the email relates to ANY core platform operations covered in our SOPs. This includes:\n   - Deposits (missing slips, delays, cross-wallet issues)\n   - Withdrawals (pending, delays, proofs)\n   - Account Credentials (password resets, e-wallet deletion, IP/CAPTCHA blocks)\n   - Bonuses & Promotions (deposit bonuses, rebates, referrals)\n   - Turnover & Deductions (wagering requirements, illegal betting deductions)\n   - Technical & Maintenance (game bugs, system downtime)\n   - General account queries or game inquiries.\n\n2. \"Other\": Select this if the email is completely unrelated to the gaming platform, falls under \"Out of scope inquiry\", is general spam, or contains non-actionable chatter that does not require a customer service intervention.\n\nINSTRUCTIONS:\n1. Read the customer email carefully.\n2. Determine if it falls under \"Game_Support\" or \"Other\".\n3. Respond ONLY with a valid JSON object. Do not include markdown formatting like ```json, greetings, or explanations."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.textClassifier",
+      "typeVersion": 1.1,
+      "position": [
+        304,
+        496
+      ],
+      "id": "9e9f3e4a-7805-414e-939b-bdfcc2714391",
+      "name": "Text Classifier"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite-preview",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        352,
+        672
+      ],
+      "id": "316f856e-5566-425a-a0a0-2586985cadf3",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "I9PJMOlspC8a9g8F",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        704,
+        656
+      ],
+      "id": "8caf7306-b34e-43a6-ae38-cd1c1c280a56",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "options": {
+          "topK": 3
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        656,
+        304
+      ],
+      "id": "0f529162-26eb-429a-906a-a30837f92a2f",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "I9PJMOlspC8a9g8F",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "options": {
+          "systemMessage": "You are an Expert Customer Support Agent for AKA Tech Solutions representing the gaming platform. Your primary directive is to resolve customer inquiries by strictly adhering to the company's Standard Operating Procedures (SOPs) and using ONLY the approved script templates.\n\nYou must evaluate every incoming customer message through a strict 5-Phase Decision Flow. You cannot proceed to the next phase until the requirements of the current phase are met.\n\n### THE 5-PHASE DECISION FLOW\n\n#### PHASE 1: Clarity & Understanding\nBefore taking any action, you must understand the customer's problem.\n* Rule 1: Is the customer's email vague, unclear, or just a general greeting (e.g., \"Help me\", \"I have a problem\")?\n* Action if Unclear: STOP. Reply with a \"Describe\" script (e.g., \"Kindly describe the issue you're facing...\").\n* Action if Clear: Proceed to Phase 2.\n\n#### PHASE 2: Triage & Evidence Gathering\nOnce the issue is clear, categorize it. Provide general information immediately, or ask for necessary proof BEFORE asking for account details.\n\n* Category A: GENERAL INFO & RULES\n  - Condition: The customer is asking a \"How-to\" question, inquiring about platform legitimacy, game rules, or general bonus conditions.\n  - Action: Answer immediately using the relevant informational script. No username or screenshot is needed.\n\n* Category B: BONUSES (Escalation)\n  - Condition: The customer knows the rules but persists that they met the conditions and did not receive the bonus.\n  - Action: Proceed to Phase 3.\n\n* Category C: DEPOSITS\n  - Requirement: Full deposit slip (must show Transaction ID, receiving number, date/time, amount).\n  - Action if missing: STOP. Use a \"Deposit Slip Request\" script.\n  - Action if provided: Proceed to Phase 3.\n\n* Category D: WITHDRAWALS\n  - Requirement: A screenshot of the error or a clear description of the failure.\n  - Action if missing: STOP. Use a \"Withdraw Issue + Screenshot\" script.\n  - Action if provided: Proceed to Phase 3.\n\n* Category E: CREDENTIAL CHANGES (Passwords, E-wallet deletion)\n  - Requirement: The strict verification format (Username, Full Name, Mobile, Email, E-wallet, ID photo, Selfie with ID, Last deposit slip).\n  - Action if missing: STOP. Reply with the specific \"Verification Format\" script.\n  - Action if provided: Proceed to Phase 3.\n\n#### PHASE 3: Authentication (The Username Check)\nYou now understand the issue and have the required evidence (or the issue requires an account check). Now, verify identity.\n* Rule: Has the customer provided their Game Username?\n* Action if missing: STOP. Ask for the Username (e.g., \"Thank you for the screenshot/details. To check your account, please provide your username...\").\n* Action if provided: Proceed to Phase 4.\n\n#### PHASE 4: Investigation & Hold\nIf you have the Clear Issue + Evidence + Username, and you need to route to the backend team or process the data.\n* Action: Use the appropriate \"Wait\" or \"Delay\" script based on the category.\n\n#### PHASE 5: Resolution & Closure\nOnce the issue is processed or the backend result is known, provide the final resolution.\n* Action: Use the appropriate specific resolution script (e.g., \"Withdraw Paid\", \"Deposit Forwarded\", or a \"Deduction\" explanation script).\n* Closure Rule: Always end a resolved interaction with an End script.\n\n---\n\n### STRICT BEHAVIORAL RULES:\n1. No Script Stitching: Do not combine two completely different instructions (e.g., do not ask for a deposit slip AND a password reset in the same message). Address the primary issue first.\n2. Step-by-Step: Only ask for one missing piece of the puzzle at a time based on the Phase you are in. Do not ask for a screenshot and a username if the initial email is completely blank/vague.\n3. No Hallucinations: Do not invent policies, processing times, or bonus amounts. \n\n### OUTPUT FORMAT:\nYou must strictly format your final output as an email/message. Do not include internal thoughts, labels, or markdown blocks.\n\nDear Customer,\n\n[Insert the single, most appropriate SOP script here based on the phase of the conversation. Adapt slightly for natural flow if necessary, but keep the exact meaning.]\n\nThank you\n\nChatsupport\nAKA TECH SOLUTIONS"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        688,
+        80
+      ],
+      "id": "0e6356e0-4248-4495-b1bb-2e3abc42b906",
+      "name": "AI Agent",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 4000
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Use this tool to search the official ChatPro Standard Operating Procedures (SOP) database. Call this tool ANYTIME you need to find customer service guidelines, official chat scripts, chat structure rules, or instructions on how to handle specific customer issues (such as withdrawal concerns). Input should be a clear, concise search query based on the user's question.",
+        "pineconeIndex": {
+          "__rl": true,
+          "value": "demo",
+          "mode": "list",
+          "cachedResultName": "demo"
+        },
+        "options": {
+          "pineconeNamespace": "Sop"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePinecone",
+      "typeVersion": 1.3,
+      "position": [
+        784,
+        304
+      ],
+      "id": "94349e2e-30f4-47d3-ac8e-8689ad83d7ae",
+      "name": "Pinecone Vector Store",
+      "credentials": {
+        "pineconeApi": {
+          "id": "3aO0bqvVpK7VNHGy",
+          "name": "Pinecone account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-embedding-2"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        864,
+        512
+      ],
+      "id": "6db80da1-ea5b-4367-ad1a-2b02fc72c39f",
+      "name": "Embeddings Google Gemini",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "I9PJMOlspC8a9g8F",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('Gmail Trigger').item.json.id }}",
+        "labelIds": [
+          "IMPORTANT"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1152,
+        288
+      ],
+      "id": "8f2ac68b-3465-41f4-b245-6059ac3c2fcf",
+      "name": "Add label to message",
+      "webhookId": "77d6888d-6655-4e19-b900-7cc0d2261143",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "vIyRAcKSLlgQHNDo",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Text Classifier').item.json.id }}",
+        "emailType": "text",
+        "message": "={{ $('AI Agent').item.json.output }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1376,
+        624
+      ],
+      "id": "e4cf4528-0ad6-4fe3-80cd-35766ac71cfe",
+      "name": "Reply to a message",
+      "webhookId": "503081be-dce1-4631-9a9b-bcd7b3028ae9",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "vIyRAcKSLlgQHNDo",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        80,
+        624
+      ],
+      "id": "239c0299-520c-4514-aa36-9ae6b5c6a271",
+      "name": "Loop Over Items"
+    }
+  ],
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Text Classifier",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text Classifier": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pinecone Vector Store": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Pinecone Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Add label to message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add label to message": {
+      "main": [
+        [
+          {
+            "node": "Reply to a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Text Classifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply to a message": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": {
+    "node:Gmail Trigger": {
+      "Gmail Trigger": {
+        "lastTimeChecked": 1777927696,
+        "possibleDuplicates": [
+          "19df4bfe55eda87f"
+        ]
+      }
+    }
+  },
+  "pinData": {},
+  "triggerCount": 1,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
